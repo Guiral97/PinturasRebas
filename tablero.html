@@ -119,7 +119,29 @@
   th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--linea); }
   th { font-weight: 600; color: var(--suave); font-size: .9rem; }
   /* Va arriba: con muchas ventas se desplaza adentro y no empuja el resto del tablero */
-  #ventasPeriodo .tabla-caja { max-height: 26rem; overflow-y: auto; }
+  #ventasPeriodo .tabla-caja { max-height: 32rem; overflow-y: auto; }
+  .filtros-prod { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+  .filtros-prod input { min-height: 2.75rem; flex: 1 1 16rem; max-width: 24rem; }
+  .filtros-prod label { display: flex; align-items: center; gap: .5rem; font-weight: 500; color: var(--suave); }
+  #resumenProd { margin: 0; color: var(--suave); }
+  .bloque-int { display: grid; gap: .6rem; }
+  .bloque-int > * { min-width: 0; }
+  #tbProductos small { color: var(--suave); display: block; }
+  /* Fila desplegable con los productos de la venta */
+  #tbVentas tr:not(.det) { cursor: pointer; }
+  .desplegar { display: inline-flex; align-items: center; gap: .4rem; border: 0; background: none; color: inherit; padding: .2rem .3rem; min-height: 2rem; }
+  .desplegar::before { content: "▸"; color: var(--acento); font-size: 1.1rem; }
+  .desplegar[aria-expanded="true"]::before { content: "▾"; }
+  .desplegar .no { display: none; }
+  #tbVentas tr.abierta td { border-bottom-color: transparent; }
+  #tbVentas tr.det > td { padding: 0 .6rem .75rem; cursor: default; }
+  .lineas { list-style: none; margin: 0; padding: .2rem .75rem; background: var(--fondo); border-radius: var(--radio); }
+  .lineas li { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 7rem 7rem 9.5rem; gap: .2rem .75rem; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid var(--linea); }
+  .lineas li:last-child { border-bottom: 0; }
+  .lineas li > span:not(:first-child) { text-align: right; white-space: nowrap; }
+  .lineas .titulos { color: var(--suave); font-size: .85rem; font-weight: 600; }
+  .lineas small { display: block; color: var(--suave); font-size: .85rem; white-space: normal; }
+  .lineas .pie { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; }
   #ventasPeriodo thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
   tr:last-child td { border-bottom: 0; }
   td.der, th.der { text-align: right; }
@@ -280,34 +302,65 @@
     .tabla-caja thead {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
     }
-    #tbVentas tr, #tbTop tr, #tbCostos tr, #dvDetalle tr {
+    #tbVentas tr, #tbTop tr, #tbCostos tr, #dvDetalle tr, #tbProductos tr {
       display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .45rem; padding: .45rem 0; border-bottom: 1px solid var(--linea);
     }
-    #tbVentas tr:last-child, #tbTop tr:last-child, #tbCostos tr:last-child, #dvDetalle tr:last-child { border-bottom: 0; }
-    #tbVentas td, #tbTop td, #tbCostos td, #dvDetalle td { display: block; padding: 0; border: 0; text-align: left; }
+    #tbVentas tr:last-child, #tbTop tr:last-child, #tbCostos tr:last-child, #dvDetalle tr:last-child, #tbProductos tr:last-child { border-bottom: 0; }
+    #tbVentas td, #tbTop td, #tbCostos td, #dvDetalle td, #tbProductos td { display: block; padding: 0; border: 0; text-align: left; }
+
+    /* Productos vendidos: producto arriba; cifras abajo */
+    .filtros-prod { display: grid; justify-content: stretch; gap: .45rem; }
+    .filtros-prod input { flex: none; width: 100%; max-width: none; }
+    .filtros-prod select { flex: 1; }
+    #resumenProd { font-size: .8rem; }
+    #tbProductos td:first-child { flex-basis: 100%; font-weight: 500; }
+    #tbProductos td:first-child small { display: inline; margin-left: .35rem; font-size: .75rem; font-weight: 400; }
+    #tbProductos td:not(:first-child) { font-size: .8rem; color: var(--suave); }
+    #tbProductos td:nth-child(2)::before { content: "Cant. "; }
+    #tbProductos td:nth-child(3) { color: var(--tinta); font-weight: 600; }
+    #tbProductos td:nth-child(3)::before { content: "· Valor "; color: var(--suave); font-weight: 400; }
+    #tbProductos td:nth-child(4)::before { content: "· Margen "; }
+    #tbProductos td:nth-child(5)::before { content: "("; }
+    #tbProductos td:nth-child(5)::after { content: ")"; }
+    #tbProductos td.vacio::before, #tbProductos td.vacio::after { content: none; }
+    #tbProductos td small { display: inline; margin-left: .25rem; }
+
+    /* Productos de una venta: nombre arriba; cantidad × precio, total y margen abajo */
+    #tbVentas tr.det { padding-top: 0; }
+    #tbVentas tr.det > td { flex-basis: 100%; padding: 0; }
+    #tbVentas tr.abierta { border-bottom: 0; }
+    .lineas { padding: .1rem .55rem; }
+    .lineas li.titulos:not(.pie) { display: none; }
+    .lineas li:not(.pie) { display: flex; flex-wrap: wrap; gap: 0 .4rem; font-size: .8rem; }
+    .lineas li:not(.pie) > span:first-child { flex-basis: 100%; font-size: .875rem; }
+    .lineas li > span:not(:first-child) { text-align: left; }
+    .lineas li:not(.pie) > span:nth-child(3)::before { content: "× "; }
+    .lineas li:not(.pie) > span:nth-child(4) { font-weight: 600; }
+    .lineas li:not(.pie) > span:nth-child(4)::before { content: "= "; font-weight: 400; }
+    .lineas li:not(.pie) > span:nth-child(5) { margin-left: auto; }
+    .lineas li:not(.pie) > span:nth-child(5)::before { content: "Margen "; color: var(--suave); }
+    .lineas .pie { font-size: .8rem; }
 
     /* Ventas del período: sin desplazamiento interno; "N.º · cliente   total" y debajo fecha · socio · pago */
     #ventasPeriodo .tabla-caja { max-height: none; overflow: visible; }
-    #tbVentas tr { position: relative; }
-    #tbVentas tr::after { content: ""; flex-basis: 100%; height: 0; order: 2; }   /* salto de renglón */
-    #tbVentas td:nth-child(1):not(.vacio) { order: 1; font-weight: 700; }
-    #tbVentas td:nth-child(1):not(.vacio)::before { content: "N.º "; }
-    #tbVentas td:nth-child(1):not(.vacio)::after { content: " ·"; }
-    #tbVentas td:nth-child(3) { order: 1; flex: 1 1 0; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #tbVentas td:nth-child(6) { order: 1; font-weight: 700; }
-    #tbVentas td:nth-child(2), #tbVentas td:nth-child(4) { order: 3; color: var(--suave); font-size: .8rem; }
-    #tbVentas td:nth-child(4):empty { display: none; }
-    #tbVentas td:nth-child(4)::before { content: "· "; }
-    #tbVentas td:nth-child(5) { order: 3; margin-left: auto; font-size: .8rem; display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
+    #tbVentas tr:not(.det) { position: relative; }
+    #tbVentas tr:not(.det)::after { content: ""; flex-basis: 100%; height: 0; order: 2; }   /* salto de renglón */
+    #tbVentas tr:not(.det) > td:nth-child(1):not(.vacio) { order: 1; font-weight: 700; }
+    .desplegar .no { display: inline; }
+    #tbVentas tr:not(.det) > td:nth-child(1):not(.vacio)::after { content: " ·"; }
+    #tbVentas tr:not(.det) > td:nth-child(3) { order: 1; flex: 1 1 0; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tbVentas tr:not(.det) > td:nth-child(6) { order: 1; font-weight: 700; }
+    #tbVentas tr:not(.det) > td:nth-child(2), #tbVentas tr:not(.det) > td:nth-child(4) { order: 3; color: var(--suave); font-size: .8rem; }
+    #tbVentas tr:not(.det) > td:nth-child(4):empty { display: none; }
+    #tbVentas tr:not(.det) > td:nth-child(4)::before { content: "· "; }
+    #tbVentas tr:not(.det) > td:nth-child(5) { order: 3; margin-left: auto; font-size: .8rem; display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
     #tbVentas .metodo { display: inline-block; font-size: .75rem; font-weight: 700; line-height: 1.4; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--linea); color: var(--suave); background: color-mix(in srgb, var(--suave) 12%, transparent); }
     #tbVentas .estado { font-size: .75rem; }
-    /* Toda la fila abre el detalle: el botón "Ver" la cubre */
-    #tbVentas td:nth-child(7) { position: static; }
-    #tbVentas td:nth-child(7) .btn-texto { position: absolute; inset: 0; width: 100%; padding: 0; color: transparent; overflow: hidden; border-radius: var(--radio); }
-    #tbVentas td:nth-child(7) .btn-texto:active { background: color-mix(in srgb, var(--acento) 8%, transparent); }
-    .anulada td:nth-child(5), .anulada td:nth-child(7) { text-decoration: none; }
+    /* Tocar la fila muestra sus productos; "Ver venta" queda dentro */
+    #tbVentas tr:not(.det) > td:nth-child(7) { display: none; }
+    .desplegar { padding: 0; min-height: 0; gap: .25rem; font-weight: 700; }
     /* Primeras 5; el resto con el botón */
-    #tbVentas:not(.todas) tr:nth-child(n+6) { display: none; }
+    #tbVentas:not(.todas) tr.extra { display: none; }
     .ver-todas { display: block; width: 100%; min-height: 2.5rem; }
 
     /* Productos más vendidos: producto arriba; unidades, ventas y margen abajo */
@@ -411,14 +464,44 @@
   </section>
 
   <section class="bloque" id="ventasPeriodo">
-    <h2>Ventas del período</h2>
-    <div class="tabla-caja">
-      <table>
-        <thead><tr><th>Venta</th><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Forma de pago</th><th class="der">Total</th><th></th></tr></thead>
-        <tbody id="tbVentas"></tbody>
-      </table>
+    <div class="bloque-cab">
+      <h2>Ventas del período</h2>
+      <div class="segmentado" id="vistaPeriodo" role="group" aria-label="Ver el período">
+        <button type="button" data-v="ventas" aria-pressed="true">Por venta</button>
+        <button type="button" data-v="productos" aria-pressed="false">Productos vendidos</button>
+      </div>
     </div>
-    <button type="button" class="btn ver-todas" id="verTodas" aria-controls="tbVentas" aria-expanded="false" hidden></button>
+    <div id="vistaVentas">
+      <div class="tabla-caja">
+        <table>
+          <thead><tr><th>Venta</th><th>Fecha</th><th>Cliente</th><th>Socio</th><th>Forma de pago</th><th class="der">Total</th><th></th></tr></thead>
+          <tbody id="tbVentas"></tbody>
+        </table>
+      </div>
+      <button type="button" class="btn ver-todas" id="verTodas" aria-controls="tbVentas" aria-expanded="false" hidden></button>
+    </div>
+    <div id="vistaProductos" class="bloque-int" hidden>
+      <div class="filtros-prod">
+        <input type="search" id="buscarProd" placeholder="Buscar producto, marca, categoría o código" aria-label="Buscar en los productos vendidos">
+        <label>Ordenar por
+          <select id="ordenProd">
+            <option value="valor">Más valor</option>
+            <option value="unidades">Más cantidad</option>
+            <option value="margen">Más margen</option>
+            <option value="pct">Menor margen %</option>
+            <option value="nombre">Nombre</option>
+          </select>
+        </label>
+      </div>
+      <p class="num" id="resumenProd" aria-live="polite"></p>
+      <div class="tabla-caja">
+        <table>
+          <thead><tr><th>Producto</th><th class="der">Cantidad</th><th class="der">Valor</th><th class="der">Margen</th><th class="der">Margen %</th></tr></thead>
+          <tbody id="tbProductos"></tbody>
+        </table>
+      </div>
+      <small class="nota-res" id="notaProd"></small>
+    </div>
   </section>
 
   <div class="dos">
@@ -573,6 +656,7 @@
   let ultimosDias = null;   // para volver a pintar el gráfico si cambia el tema
   let cargaActual = 0;      // descarta respuestas de un período que ya no está en pantalla
   let ventaAbierta = null;
+  let ventasLista = [];
   let esSocio = false;
 
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) =>
@@ -740,6 +824,7 @@
       devolucionesDe(desde, hasta),
       devolucionesDe(antDesde, antHasta)
     ]);
+    const detalle = await cargarDetalle(desde, hasta);
     if (esta !== cargaActual) return;   // llegó tarde: ya se pidió otro período
     if (rr.error) return aviso('No se pudo cargar el resumen: ' + rr.error.message, 'error');
     if (rv.error) return aviso('No se pudieron cargar las ventas: ' + rv.error.message, 'error');
@@ -756,7 +841,10 @@
     pintarBarras('#porVendedor', rr.data.por_vendedor, (x) => x.vendedor,
       (x) => `${x.ventas} ${x.ventas === 1 ? 'venta' : 'ventas'}`);
     pintarTop(rr.data.top_productos);
+    if (detalle.error) aviso('No se pudo cargar el detalle de productos: ' + detalle.error.message, 'error');
+    prepararDetalle(detalle, desde, hasta);
     pintarVentas(rv.data);
+    pintarProductos();
     // Si todavía no se ejecutó 07_gastos.sql, el Tablero sigue funcionando sin esta parte
     pintarResultado(rr.data, rg.error ? null : rg.data);
   }
@@ -913,20 +1001,190 @@
       </tr>`).join('') : '<tr><td colspan="5" class="vacio">Sin ventas en el período.</td></tr>';
   }
 
+  // ---------- Productos vendidos: detalle de cada venta y resumen del período ----------
+  let lineasPorVenta = {};      // venta_id -> líneas (incluye las anuladas, para poder desplegarlas)
+  let devueltoPorLinea = {};    // venta_detalle.id -> unidades devueltas (devoluciones vigentes)
+  let productosPeriodo = [];    // una fila por presentación, ya con las devoluciones restadas
+  let recargosPeriodo = 0;
+  let detalleFallo = false;
+  const abiertas = new Set();   // ventas desplegadas; se conservan al volver a cargar
+
+  const PRODUCTO = 'presentaciones(nombre, sku, codigo_barras, productos(nombre, codigo_color, marcas(nombre), categorias(nombre)))';
+
+  // Supabase entrega máximo 1000 filas por consulta: se pide por tandas hasta traer todo
+  async function todasLasFilas(consulta) {
+    const filas = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await consulta().range(desde, desde + 999);
+      if (error) return { data: filas, error };
+      filas.push(...data);
+      if (data.length < 1000) return { data: filas };
+    }
+  }
+
+  async function cargarDetalle(desde, hasta) {
+    const [rl, rd] = await Promise.all([
+      todasLasFilas(() => db.from('venta_detalle')
+        .select(`id, venta_id, presentacion_id, cantidad, precio_unitario, costo_unitario, subtotal, ventas!inner(*), ${PRODUCTO}`)
+        .gte('ventas.creado_en', `${desde}T00:00:00-05:00`)
+        .lt('ventas.creado_en', `${sumarDias(hasta, 1)}T00:00:00-05:00`)
+        .order('id')),
+      // Todas las devoluciones vigentes (son pocas): las del período restan en el resumen y
+      // las demás se marcan en la venta a la que pertenecen. Sin el script 18 llega con error.
+      todasLasFilas(() => db.from('devolucion_detalle')
+        .select(`venta_detalle_id, cantidad, valor, vuelve_inventario, devoluciones!inner(creado_en, estado), venta_detalle(presentacion_id, costo_unitario, ${PRODUCTO})`)
+        .eq('devoluciones.estado', 'activa')
+        .order('devolucion_id').order('venta_detalle_id'))
+    ]);
+    return { lineas: rl.data, devoluciones: rd.error ? [] : rd.data, error: rl.error };
+  }
+
+  function datosProducto(pr) {
+    const p = pr?.productos ?? {};
+    const etiqueta = [p.marcas?.nombre, p.nombre, p.codigo_color, pr?.nombre].filter(Boolean).join(' ');
+    const categoria = p.categorias?.nombre ?? '';
+    return { etiqueta, categoria, texto: `${etiqueta} ${categoria} ${pr?.sku ?? ''} ${pr?.codigo_barras ?? ''}` };
+  }
+
+  function prepararDetalle({ lineas, devoluciones, error }, desde, hasta) {
+    detalleFallo = !!error;
+    lineasPorVenta = {};
+    devueltoPorLinea = {};
+    recargosPeriodo = 0;
+    const porPresentacion = new Map();
+    const fila = (id, pr) => {
+      if (!porPresentacion.has(id)) porPresentacion.set(id, { ...datosProducto(pr), unidades: 0, valor: 0, margen: 0, devueltas: 0, sinCosto: false });
+      return porPresentacion.get(id);
+    };
+    const conRecargo = new Set();
+    for (const l of lineas) {
+      const v = l.ventas;
+      // Igual que v_ventas_detalle: el descuento de la venta se reparte según el valor de cada línea
+      const descuento = Number(v.subtotal) > 0 ? Math.round(Number(l.subtotal) / Number(v.subtotal) * Number(v.descuento) * 100) / 100 : 0;
+      const neto = Number(l.subtotal) - descuento;
+      const costo = Number(l.cantidad) * Number(l.costo_unitario);
+      const x = { ...l, ...datosProducto(l.presentaciones), margen: neto - costo, neto, sinCosto: !(Number(l.costo_unitario) > 0) };
+      (lineasPorVenta[l.venta_id] ??= []).push(x);
+      if (v.estado === 'anulada') continue;
+      const f = fila(l.presentacion_id, l.presentaciones);
+      f.unidades += Number(l.cantidad);
+      f.valor += neto;
+      f.margen += x.margen;
+      if (x.sinCosto) f.sinCosto = true;
+      if (!conRecargo.has(l.venta_id)) { conRecargo.add(l.venta_id); recargosPeriodo += Number(v.recargo) || 0; }
+    }
+    // Las devoluciones se restan el día en que se hacen, como en los indicadores
+    for (const d of devoluciones) {
+      devueltoPorLinea[d.venta_detalle_id] = (devueltoPorLinea[d.venta_detalle_id] || 0) + Number(d.cantidad);
+      const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(d.devoluciones.creado_en));
+      if (dia < desde || dia > hasta) continue;
+      const vd = d.venta_detalle;
+      const f = fila(vd.presentacion_id, vd.presentaciones);
+      const costo = d.vuelve_inventario ? Number(d.cantidad) * Number(vd.costo_unitario) : 0;
+      f.unidades -= Number(d.cantidad);
+      f.devueltas += Number(d.cantidad);
+      f.valor -= Number(d.valor);
+      f.margen -= Number(d.valor) - costo;
+    }
+    // Al devolver todo, los centavos del descuento repartido no deben dejar "$ 1"
+    productosPeriodo = [...porPresentacion.values()].map((f) => (f.unidades === 0
+      ? { ...f, valor: Math.abs(f.valor) < 1 ? 0 : f.valor, margen: Math.abs(f.margen) < 1 ? 0 : f.margen } : f));
+  }
+
+  function celdaMargen(margen, sinCosto) {
+    const t = cop.format(margen);
+    if (sinCosto) return `${t}<small class="margen-bajo">⚠ Sin costo</small>`;
+    return margen < 0 ? `<span class="negativo">⚠ ${t} pérdida</span>` : t;
+  }
+
+  function htmlLineas(v) {
+    const lineas = lineasPorVenta[v.id] ?? [];
+    if (!lineas.length) return `<p class="vacio">${detalleFallo ? 'No se pudo cargar el detalle. Vuelve a elegir el período.' : 'Sin productos registrados.'}</p>`;
+    const anulada = v.estado === 'anulada';
+    const cab = lineas[0].ventas, descuento = Number(cab.descuento);
+    const recargo = Number(cab.recargo) || 0;
+    const ajuste = [descuento > 0 ? `Descuento ${cop.format(descuento)}` : '', recargo > 0 ? `Recargo ${cop.format(recargo)}` : '']
+      .filter(Boolean).join(' · ') + ((descuento > 0 || recargo > 0) && cab.ajuste_motivo ? ` (${cab.ajuste_motivo})` : '');
+    return `<ul class="lineas num">
+      <li class="titulos" aria-hidden="true"><span>Producto</span><span>Cant.</span><span>Precio</span><span>Total</span><span>Margen</span></li>
+      ${lineas.map((l) => `
+      <li>
+        <span>${esc(l.etiqueta)}${devueltoPorLinea[l.id] ? `<small>Devueltas ${entero.format(devueltoPorLinea[l.id])}</small>` : ''}</span>
+        <span>${entero.format(l.cantidad)}</span>
+        <span>${cop.format(l.precio_unitario)}</span>
+        <span>${cop.format(l.subtotal)}</span>
+        <span>${anulada ? '–' : celdaMargen(l.margen, l.sinCosto)}</span>
+      </li>`).join('')}
+      <li class="pie"><small>${esc(ajuste || (anulada ? 'Venta anulada: no cuenta en el período' : 'El margen ya tiene el descuento'))}</small>
+        <button type="button" class="btn-texto" data-venta="${v.id}">Abrir venta ${v.id}</button></li>
+    </ul>`;
+  }
+
+  const ORDENES = {
+    valor: (a, b) => b.valor - a.valor,
+    unidades: (a, b) => b.unidades - a.unidades,
+    margen: (a, b) => b.margen - a.margen,
+    pct: (a, b) => (a.valor > 0 ? a.margen / a.valor : Infinity) - (b.valor > 0 ? b.margen / b.valor : Infinity),
+    nombre: () => 0
+  };
+
+  function pintarProductos() {
+    const orden = ORDENES[$('#ordenProd').value];
+    const ordenados = productosPeriodo.slice().sort((a, b) => orden(a, b) || a.etiqueta.localeCompare(b.etiqueta, 'es', { numeric: true }));
+    const texto = $('#buscarProd').value;
+    const { todas: lista, directas } = Buscar.filtrar(ordenados, texto, (p) => p.texto);
+    $('#tbProductos').innerHTML = lista.length ? Buscar.unir(lista.map((p) => `
+      <tr>
+        <td>${esc(p.etiqueta)}${p.categoria ? `<small>${esc(p.categoria)}</small>` : ''}</td>
+        <td class="der num">${entero.format(p.unidades)}${p.devueltas ? `<small>devueltas ${entero.format(p.devueltas)}</small>` : ''}</td>
+        <td class="der num">${cop.format(p.valor)}</td>
+        <td class="der num">${celdaMargen(p.margen, p.sinCosto)}</td>
+        <td class="der num">${p.valor > 0 && p.margen / p.valor * 100 < MARGEN_BAJO
+          ? `<span class="margen-bajo">${pct(p.margen, p.valor) || '0 %'} · bajo</span>` : pct(p.margen, p.valor) || '–'}</td>
+      </tr>`), directas.length, (hay) => Buscar.separador.fila(hay, 5))
+      : `<tr><td colspan="5" class="vacio">${detalleFallo ? 'No se pudo cargar el detalle.' : texto ? 'Ningún producto vendido coincide con la búsqueda.' : 'Sin ventas en el período.'}</td></tr>`;
+
+    // Los totales son de todo el período, o de las coincidencias directas al buscar
+    const base = texto.trim() ? lista.slice(0, directas.length) : lista;
+    const suma = (k) => base.reduce((s, p) => s + p[k], 0);
+    $('#resumenProd').textContent = base.length
+      ? `${texto.trim() ? 'Coincidencias: ' : ''}${base.length} ${base.length === 1 ? 'presentación' : 'presentaciones'} · ${entero.format(suma('unidades'))} unidades · ${cop.format(suma('valor'))} · margen ${cop.format(suma('margen'))}`
+      : '';
+    $('#notaProd').textContent = productosPeriodo.length
+      ? 'Sin ventas anuladas, con el descuento repartido y las devoluciones del período restadas.'
+        + (recargosPeriodo > 0 ? ` Los recargos (${cop.format(recargosPeriodo)}) no se reparten por producto: súmalos para llegar a la cifra de Ventas.` : '')
+      : '';
+  }
+
+  $('#buscarProd').addEventListener('input', pintarProductos);
+  $('#ordenProd').addEventListener('change', pintarProductos);
+  $('#vistaPeriodo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (!b) return;
+    $('#vistaPeriodo').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $('#vistaVentas').hidden = b.dataset.v !== 'ventas';
+    $('#vistaProductos').hidden = b.dataset.v !== 'productos';
+  });
+
   function pintarVentas(lista) {
-    $('#tbVentas').innerHTML = lista.length ? lista.map((v) => `
-      <tr class="${v.estado === 'anulada' ? 'anulada' : ''}">
-        <td class="num">${v.id}</td>
+    ventasLista = lista;
+    $('#tbVentas').innerHTML = lista.length ? lista.map((v, i) => {
+      const abierta = abiertas.has(v.id), extra = i >= 5 ? ' extra' : '';
+      return `
+      <tr class="${v.estado === 'anulada' ? 'anulada' : ''}${abierta ? ' abierta' : ''}${extra}" data-fila="${v.id}">
+        <td class="num"><button type="button" class="desplegar" aria-expanded="${abierta}" aria-controls="det${v.id}" aria-label="Productos de la venta ${v.id}"><span class="no">N.º </span>${v.id}</button></td>
         <td class="num">${fHora.format(new Date(v.creado_en))}</td>
         <td>${esc(v.clientes?.nombre ?? 'Consumidor final')}</td>
         <td>${esc(perfiles[v.usuario_id] ?? '')}</td>
         <td><span class="metodo">${METODOS[v.metodo_pago]}</span>${v.estado === 'pendiente_pago' ? ' <span class="estado estado-pendiente">Pendiente de pago</span>' : ''}${v.estado === 'anulada' ? ' <span class="estado estado-neutro">Anulada</span>' : ''}</td>
         <td class="der num">${cop.format(v.total)}</td>
         <td><button type="button" class="btn-texto" data-venta="${v.id}" aria-label="Ver venta ${v.id}">Ver</button></td>
-      </tr>`).join('') : '<tr><td colspan="7" class="vacio">No hay ventas en el período.</td></tr>';
-    // La consulta trae como máximo 200; los indicadores sí cuentan todo el período
+      </tr>
+      <tr class="det${extra}" id="det${v.id}" ${abierta ? '' : 'hidden'}><td colspan="7">${abierta ? htmlLineas(v) : ''}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="vacio">No hay ventas en el período.</td></tr>';
+    // La lista trae como máximo 200; los indicadores y "Productos vendidos" sí cuentan todo el período
     if (lista.length >= 200) $('#tbVentas').insertAdjacentHTML('beforeend',
-      '<tr><td colspan="7" class="vacio">Se muestran las 200 ventas más recientes del período. Los indicadores incluyen todas.</td></tr>');
+      '<tr class="extra"><td colspan="7" class="vacio">Se muestran las 200 ventas más recientes del período. Los indicadores y "Productos vendidos" las incluyen todas.</td></tr>');
     // En celular se ven las primeras 5; el botón (oculto en escritorio por CSS) despliega el resto
     $('#tbVentas').classList.remove('todas');
     const b = $('#verTodas');
@@ -936,9 +1194,19 @@
   }
   $('#verTodas').addEventListener('click', (e) => {
     const abrir = $('#tbVentas').classList.toggle('todas');
-    e.currentTarget.textContent = abrir ? 'Ver menos' : `Ver las ${$('#tbVentas').rows.length} ventas`;
+    e.currentTarget.textContent = abrir ? 'Ver menos' : `Ver las ${ventasLista.length} ventas`;
     e.currentTarget.setAttribute('aria-expanded', String(abrir));
   });
+
+  function desplegarVenta(id) {
+    const v = ventasLista.find((x) => x.id === id);
+    const fila = $(`#tbVentas tr[data-fila="${id}"]`), det = $(`#det${id}`);
+    const abrir = det.hidden;
+    if (abrir) { abiertas.add(id); det.cells[0].innerHTML = htmlLineas(v); } else abiertas.delete(id);
+    det.hidden = !abrir;
+    fila.classList.toggle('abierta', abrir);
+    fila.querySelector('.desplegar').setAttribute('aria-expanded', String(abrir));
+  }
 
   // ---------- Costos de los productos ----------
   const GANANCIA_BAJA = 20;   // % sobre el costo por debajo del cual se marca en ámbar (igual que en Inventario)
@@ -1056,7 +1324,10 @@
   // ---------- Detalle y anulación ----------
   $('#tbVentas').addEventListener('click', (e) => {
     const b = e.target.closest('[data-venta]');
-    if (b) abrirVenta(+b.dataset.venta);
+    if (b) return abrirVenta(+b.dataset.venta);
+    // Tocar en cualquier parte de la fila muestra u oculta sus productos
+    const fila = e.target.closest('tr[data-fila]');
+    if (fila) desplegarVenta(+fila.dataset.fila);
   });
 
   async function abrirVenta(id) {
