@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="buscar.js?v=1"></script>
+<script src="buscar.js?v=2"></script>
 <style>
   :root {
     color-scheme: light dark;   /* barras de desplazamiento y controles según el tema */
@@ -667,7 +667,7 @@
     const texto = $('#lqProducto').value.trim();
     const ul = $('#productosLista');
     const r = Buscar.filtrar([...productos.keys()], texto, (n) => n, { relevancia: true });
-    const lista = productos.has(texto) ? [] : r.todas.slice(0, 8);
+    const lista = productos.has(texto) ? [] : r.todas;
     ul.hidden = !texto || !lista.length;
     ul.innerHTML = Buscar.unir(lista.map((n) => `<li><button type="button">${esc(n)}</button></li>`),
       Math.min(r.directas.length, lista.length), Buscar.separador.li);

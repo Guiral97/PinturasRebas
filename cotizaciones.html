@@ -14,7 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
-<script src="buscar.js?v=1"></script>
+<script src="buscar.js?v=2"></script>
 <script src="cotizacion.js?v=2"></script>
 <script src="fotos.js?v=1"></script>
 <style>
@@ -164,7 +164,7 @@
   .cinta input { font-size: 1.2rem; background: rgba(255,255,255,.88); border-color: var(--cinta-borde); color: #1A2127; }
   .cinta .btn { background: rgba(255,255,255,.55); border-color: var(--cinta-borde); color: #1A2127; }
   #lector { max-width: 26rem; border-radius: var(--radio); overflow: hidden; }
-  #resultados { list-style: none; margin: 0; padding: 0; background: var(--fondo); border: 1px solid var(--linea); border-radius: var(--radio); }
+  #resultados { list-style: none; margin: 0; padding: 0; background: var(--fondo); border: 1px solid var(--linea); border-radius: var(--radio); max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
   #resultados button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; background: none; border: 0; color: var(--tinta); padding: .7rem .9rem; border-bottom: 1px solid var(--linea); }
   #resultados li:last-child button { border-bottom: 0; }
   #resultados small { color: var(--suave); display: block; }
@@ -1220,6 +1220,7 @@
         <span class="num">${cop.format(p.precio_venta)}</span>
       </button></li>`), directas, Buscar.separador.li);
     r.hidden = false;
+    r.scrollTop = 0;
     r.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       agregar(lista[+b.dataset.i]);
       $('#scan').value = '';

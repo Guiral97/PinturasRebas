@@ -14,7 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
-<script src="buscar.js?v=1"></script>
+<script src="buscar.js?v=2"></script>
 <script src="etiquetas.js?v=20261026a"></script>
 <script src="impresora-directa.js?v=20261024a"></script>
 <script src="fotos.js?v=1"></script>
@@ -216,7 +216,7 @@
 
   /* Entradas */
   .entradas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-  .lista-opciones { list-style: none; margin: .75rem 0 0; padding: 0; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); }
+  .lista-opciones { list-style: none; margin: .75rem 0 0; padding: 0; background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
   .lista-opciones button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; background: none; border: 0; color: var(--tinta); padding: .7rem .9rem; border-bottom: 1px solid var(--linea); }
   .lista-opciones li:last-child button { border-bottom: 0; }
   .lista-opciones small { color: var(--suave); display: block; }
@@ -2815,13 +2815,13 @@
     if (exacto) { seleccionar(exacto); return; }
 
     const hallados = Buscar.filtrar(catalogo.filter((p) => p.activo), texto, (p) => `${p.etiqueta} ${p.codigo_color ?? ''}`, { relevancia: true });
-    const lista = hallados.todas.slice(0, 8);
+    const { lista, directas } = Buscar.ordenar(hallados);
     if (lista.length) {
       $('#opcionesEntrada').innerHTML = Buscar.unir(lista.map((p, i) => `
         <li><button type="button" data-i="${i}">
           <span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')}</small></span>
           <span class="num">Stock ${Number(p.stock)}</span>
-        </button></li>`), hallados.directas.length, Buscar.separador.li);
+        </button></li>`), directas, Buscar.separador.li);
       $('#opcionesEntrada').hidden = false;
       $('#opcionesEntrada').querySelectorAll('button').forEach((b) =>
         b.addEventListener('click', () => seleccionar(lista[+b.dataset.i])));
@@ -3011,13 +3011,13 @@
     if (exacto) { await elegirCarga(exacto); return; }
 
     const hallados = Buscar.filtrar(catalogo.filter((p) => p.activo), texto, (p) => `${p.etiqueta} ${p.codigo_color ?? ''}`, { relevancia: true });
-    const lista = hallados.todas.slice(0, 8);
+    const { lista, directas } = Buscar.ordenar(hallados);
     if (lista.length) {
       $('#opcionesCarga').innerHTML = Buscar.unir(lista.map((p, i) => `
         <li><button type="button" data-i="${i}">
           <span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')}</small></span>
           <span class="num">Stock ${Number(p.stock)}</span>
-        </button></li>`), hallados.directas.length, Buscar.separador.li);
+        </button></li>`), directas, Buscar.separador.li);
       $('#opcionesCarga').hidden = false;
       $('#opcionesCarga').querySelectorAll('button').forEach((b) =>
         b.addEventListener('click', () => {
@@ -4074,7 +4074,7 @@
       const otro = cual === 'base' ? mz.cat : mz.base;
       const hallados = Buscar.filtrar(catalogo.filter((c) => c.activo && !c.madre_id && c.id !== otro?.id), q,
         (c) => familia(c.id).map((p) => `${p.etiqueta} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`).join(' '), { relevancia: true });
-      resultados = hallados.todas.slice(0, 8);
+      resultados = hallados.todas;
       const resalte = q.split(/\s+/)[0];
       lista.innerHTML = resultados.length ? resultados.map((c, i) => `
         <li role="option" id="${lista.id}-${i}" aria-selected="false"><button type="button" tabindex="-1" data-i="${i}">

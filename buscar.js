@@ -1,8 +1,8 @@
 // Búsqueda común de todas las pantallas.
 // Primero salen las coincidencias directas (sin importar tildes, mayúsculas,
-// orden de las palabras, plurales ni abreviaturas como "gal" o "1/4") y después
-// las sugerencias: errores de escritura ("poliuretno"), ortografía parecida
-// ("varnis") y, si no hay ninguna directa, productos que coinciden solo en parte.
+// orden de las palabras, plurales ni abreviaturas como "gal" o "1/4"), después
+// las parciales (faltan palabras) y al final las sugerencias: errores de
+// escritura ("poliuretno") y ortografía parecida ("varnis").
 // Los códigos y números no se "corrigen": P400 nunca sugiere P600.
 (() => {
   'use strict';
@@ -15,7 +15,7 @@
   const SINONIMOS = new Map();
   GRUPOS.forEach((g) => g.forEach((p) => SINONIMOS.set(p, g.filter((x) => x !== p))));
 
-  const MAX_SUGERENCIAS = 25;   // en listas largas no se llenan de parecidos
+  const POR_LOTE = 150;         // ids por consulta, para que la dirección no quede demasiado larga
 
   const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const palabrasDe = (t) => normalizar(t).replace(/(\d),(\d)/g, '$1.$2').split(/[^a-z0-9/.]+/)
@@ -98,20 +98,20 @@
    * relevancia: true ordena las directas de la mejor a la peor; si no, conservan el orden de la lista.
    * Devuelve { directas, sugeridas, todas } (todas = directas y luego sugeridas).
    */
-  function filtrar(lista, consulta, textoDe, { relevancia = false, sugerencias = MAX_SUGERENCIAS } = {}) {
+  function filtrar(lista, consulta, textoDe, { relevancia = false } = {}) {
     let buscadas = palabrasDe(consulta);
     if (!buscadas.length) return { directas: lista.slice(), sugeridas: [], todas: lista.slice() };
     const utiles = buscadas.filter((w) => !VACIAS.has(w));
     if (utiles.length) buscadas = utiles;
     const frase = palabrasDe(consulta).join(' ');
 
-    const directas = [], parecidas = [], parciales = [];
+    const directas = [], parciales = [], parecidas = [];
     lista.forEach((x, i) => {
       const item = preparar(String(textoDe(x) ?? ''));
-      let total = 0, halladas = 0, directa = true, larga = false, numero = true;
+      let total = 0, halladas = 0, directa = true, larga = false, numero = true, exactas = 0;
       for (const q of buscadas) {
         const p = puntos(q, item);
-        if (p) { halladas++; total += p; if (q.length >= 4) larga = true; }
+        if (p) { halladas++; total += p; if (q.length >= 4) larga = true; if (p >= 60) exactas++; }
         else if (/\d/.test(q)) numero = false;
         if (p < 60) directa = false;
       }
@@ -119,15 +119,15 @@
       const r = { x, i, nota: total / buscadas.length + (item.frase.includes(frase) ? 30 : 0) };
       if (directa) directas.push(r);
       else if (halladas === buscadas.length) parecidas.push(r);
-      else if (larga && numero) parciales.push({ ...r, nota: (halladas / buscadas.length) * 100 + r.nota / 100 });
+      // Parcial: faltan palabras, pero alguna coincide de verdad (los números tienen que estar)
+      else if (larga && numero) (exactas ? parciales : parecidas).push({ ...r, nota: (halladas / buscadas.length) * 40 + r.nota / 100 });
     });
 
     const mejores = (a, b) => b.nota - a.nota || a.i - b.i;
     if (relevancia) directas.sort(mejores);
-    let sugeridas = parecidas.sort(mejores);
-    if (!directas.length) sugeridas = sugeridas.concat(parciales.sort(mejores));
+    // Después de las directas: primero las parciales y al final las recomendaciones
     const d = directas.map((r) => r.x);
-    const s = sugeridas.slice(0, sugerencias).map((r) => r.x);
+    const s = parciales.sort(mejores).concat(parecidas.sort(mejores)).map((r) => r.x);
     return { directas: d, sugeridas: s, todas: d.concat(s) };
   }
 
@@ -138,7 +138,7 @@
   async function cargarIndice(db) {
     const todo = [];
     for (let desde = 0; ; desde += 1000) {
-      const res = await db.from('v_catalogo').select('id, etiqueta, codigo_barras, sku')
+      const res = await db.from('v_catalogo').select('id, etiqueta, codigo_barras, sku, madre_id, fraccion')
         .eq('activo', true).order('etiqueta').order('id').range(desde, desde + 999);
       if (res.error) return res;
       todo.push(...res.data);
@@ -151,8 +151,27 @@
 
   const textoProducto = (p) => `${p.etiqueta} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`;
 
-  /** Devuelve { data, directas, error, status }: data = hasta `limite` filas de v_catalogo, las directas primero. */
-  async function enCatalogo(db, texto, campos, limite = 8) {
+  // Cada presentación completa queda junto a sus partes, de la medida mayor a la menor
+  // (alfabéticamente saldría 1/16, 1/32, 1/4… y el galón de último).
+  const medida = (p) => (p.madre_id ? Number(p.fraccion) : 1);
+  function porMedida(lista) {
+    const grupos = new Map();
+    lista.forEach((p) => {
+      const clave = p.madre_id ?? p.id;
+      if (!grupos.has(clave)) grupos.set(clave, []);
+      grupos.get(clave).push(p);
+    });
+    return [...grupos.values()].flatMap((g) => g.sort((a, b) => medida(b) - medida(a)));
+  }
+
+  /** Lo que se muestra de un filtrar(): { lista, directas }, sin tope y con las medidas en orden. */
+  function ordenar(r) {
+    const directas = porMedida(r.directas);
+    return { lista: directas.concat(porMedida(r.sugeridas)), directas: directas.length };
+  }
+
+  /** Devuelve { data, directas, error, status }: data = todas las filas de v_catalogo que coinciden. */
+  async function enCatalogo(db, texto, campos) {
     const buscarEnIndice = () => filtrar(indice, texto, textoProducto, { relevancia: true });
     let nuevo = false;
     if (!indice || Date.now() - indiceEn > 120000) {
@@ -166,17 +185,22 @@
       if (res.error) return res;
       r = buscarEnIndice();
     }
-    const elegidos = r.todas.slice(0, limite);
+    const { lista: elegidos, directas } = ordenar(r);
     if (!elegidos.length) return { data: [], directas: 0 };
-    const res = await db.from('v_catalogo').select(campos).eq('activo', true).in('id', elegidos.map((p) => p.id));
-    if (res.error) return res;
-    const porId = new Map(res.data.map((p) => [p.id, p]));
+    const filas = [];
+    for (let i = 0; i < elegidos.length; i += POR_LOTE) {
+      const res = await db.from('v_catalogo').select(campos).eq('activo', true)
+        .in('id', elegidos.slice(i, i + POR_LOTE).map((p) => p.id));
+      if (res.error) return res;
+      filas.push(...res.data);
+    }
+    const porId = new Map(filas.map((p) => [p.id, p]));
     const data = elegidos.map((p) => porId.get(p.id)).filter(Boolean);
-    return { data, directas: elegidos.slice(0, r.directas.length).filter((p) => porId.has(p.id)).length };
+    return { data, directas: elegidos.slice(0, directas).filter((p) => porId.has(p.id)).length };
   }
 
   // ---------- Separador "Sugerencias" ----------
-  const titulo = (hayDirectas) => (hayDirectas ? 'Sugerencias parecidas' : 'No hay coincidencias exactas. ¿Buscabas alguno de estos?');
+  const titulo = (hayDirectas) => (hayDirectas ? 'Coincidencias parciales y sugerencias' : 'No hay coincidencias exactas. ¿Buscabas alguno de estos?');
   const separador = {
     li: (hayDirectas) => `<li class="sug-sep" role="presentation">${titulo(hayDirectas)}</li>`,
     fila: (hayDirectas, columnas) => `<tr class="sug-fila"><td class="sug-sep" colspan="${columnas}">${titulo(hayDirectas)}</td></tr>`,
@@ -196,5 +220,6 @@
     @media (max-width: 700px) { .sug-fila, .sug-fila > td.sug-sep { display: block; } }`;
   document.head.appendChild(estilo);
 
-  window.Buscar = { normalizar, filtrar, enCatalogo, separador, unir };
+
+  window.Buscar = { normalizar, filtrar, enCatalogo, ordenar, separador, unir };
 })();
