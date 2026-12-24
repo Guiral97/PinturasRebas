@@ -496,30 +496,50 @@
 
   /* Etiquetas */
   .acciones-fila { display: flex; gap: .15rem; justify-content: flex-end; white-space: nowrap; }
-  #dlgEtiquetas { width: min(30rem, calc(100% - 1.5rem)); }
+  #dlgEtiquetas { width: min(52rem, calc(100% - 1.5rem)); }
+  .et-cab { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .75rem .5rem 1.25rem; border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .et-cab .btn-icono:hover { color: var(--tinta); }
+  #dlgEtiquetas .dlg-cuerpo { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 0; padding: 0; }
+  .et-col { display: grid; gap: .8rem; align-content: start; padding: 1rem 1.25rem; min-width: 0; }
+  .et-col + .et-col { border-left: 1px solid var(--linea); }
   .et-prod { border-left: 4px solid var(--acento); padding-left: .8rem; }
   .et-prod strong { display: block; }
   .et-prod span { color: var(--suave); font-variant-numeric: tabular-nums; }
-  .et-vista { display: flex; justify-content: center; align-items: center; padding: 1rem; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); min-height: 7rem; }
-  .et-vista .papel { background: #fff; outline: 1px dashed #8E938E; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .et-vista { display: flex; justify-content: center; align-items: center; padding: .75rem; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); min-height: 9.5rem; overflow: auto; }
+  .et-vista .papel { background: #fff; outline: 1px dashed #8E938E; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
   .et-vista .papel svg { position: relative; }
-  .et-ajuste { display: grid; gap: .6rem; }
+  .et-ajuste { border-top: 1px solid var(--linea); padding-top: .6rem; }
   .et-ajuste > summary { cursor: pointer; font-weight: 600; }
   .et-ajuste > summary span { font-weight: 400; color: var(--suave); }
-  .et-ajuste[open] { padding-bottom: .3rem; }
-  .et-ajuste .btn { justify-self: start; }
-  .et-campos { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
-  .et-otra { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  .et-ajuste > :not(summary) { margin-top: .6rem; }
+  .et-campos { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .75rem; }
+  .et-paso { display: flex; }
+  .et-paso button { flex: none; width: 2.5rem; border: 1px solid var(--linea); background: var(--panel); color: var(--tinta); }
+  .et-paso button:first-child { border-radius: var(--radio) 0 0 var(--radio); }
+  .et-paso button:last-child { border-radius: 0 var(--radio) var(--radio) 0; }
+  .et-paso input { border-radius: 0; border-left: 0; border-right: 0; text-align: center; padding-inline: .25rem; -moz-appearance: textfield; appearance: textfield; }
+  .et-paso input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .et-otra { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
   .et-nota { color: var(--suave); font-size: .92rem; margin: 0; }
+  .et-nota:empty { display: none; }
   .et-nota.error { color: var(--alerta); font-weight: 600; }
-  .et-contenido { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .45rem 1rem; }
+  .et-contenido { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
   .et-contenido legend { font-weight: 500; padding: 0; margin-bottom: .4rem; }
+  #dlgEtiquetas .et-contenido .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .3rem .75rem; border: 1px solid var(--linea); border-radius: var(--radio); cursor: pointer; }
+  #dlgEtiquetas .et-contenido .check:has(:checked) { border-color: var(--acento); }
+  #dlgEtiquetas .check input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--acento); }
   .et-personal { display: grid; gap: .7rem; }
   .et-personal textarea { font-family: inherit; resize: vertical; }
-  @media (max-width: 420px) { .et-contenido { grid-template-columns: 1fr; } }
-  .et-directo { display: grid; gap: .5rem; padding-top: .9rem; border-top: 1px dashed var(--linea); }
-  .et-directo .fila { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  .et-directo .fila > span { font-weight: 600; flex-basis: 100%; }
+  .et-rotulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .75rem; }
+  .et-rotulo small { font-size: .82rem; }
+  .et-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; align-items: end; }
+  #dlgEtiquetas .et-dos .check { display: flex; align-items: center; gap: .5rem; min-height: 2.6rem; cursor: pointer; }
+  @media (max-width: 420px) { .et-contenido, .et-dos { grid-template-columns: 1fr; } }
+  #dlgEtiquetas .dlg-pie { flex-wrap: wrap; align-items: center; padding-block: .75rem; }
+  .et-directo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; flex: 1 1 18rem; min-width: 0; }
+  .et-directo > span { color: var(--suave); font-size: .9rem; }
+  .et-directo .et-nota { flex-basis: 100%; }
+  .et-acciones { display: flex; gap: .5rem; margin-left: auto; }
 
   #aviso { position: fixed; top: auto; right: auto; width: auto; margin: 0; border: 0; left: 50%; bottom: 1.25rem; transform: translateX(-50%); max-width: min(34rem, calc(100% - 2rem)); background: var(--tinta); color: var(--panel); padding: .75rem 1rem; border-radius: var(--radio); z-index: 10; }
   #aviso.error { background: var(--alerta); color: #fff; }
@@ -785,9 +805,14 @@
     /* Pie de los diálogos pegado abajo: Cancelar y la acción principal a lo ancho */
     dialog .dlg-pie .btn { flex: 1 1 0; min-height: 2.75rem; }
 
-    /* Etiquetas */
-    .et-campos { grid-template-columns: 1fr; gap: .6rem; }
-    .et-vista { padding: .6rem; min-height: 5rem; }
+    /* Etiquetas: una sola columna */
+    #dlgEtiquetas .dlg-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+    .et-col { padding: .75rem; gap: .65rem; }
+    .et-col + .et-col { border-left: 0; border-top: 1px solid var(--linea); }
+    .et-vista { padding: .6rem; min-height: 7rem; }
+    .et-cab h2 { font-size: 1.3rem; }
+    .et-directo, .et-acciones { flex: 1 1 100%; }
+    #dlgEtiquetas .et-directo .btn { flex: 1 1 0; }
   }
   @media (max-width: 420px) {
     .grilla-prod { grid-template-columns: 1fr; }
@@ -803,7 +828,7 @@
 
 <header class="barra">
   <a class="marca" href="index.html" aria-label="Ir a la caja"><img class="logo" src="logo.svg" alt="" width="24" height="40"><span class="tienda" id="nombreTienda">Pinturas</span></a>
-  <nav class="nav" id="nav" aria-label="Secciones"></nav><script src="nav.js?v=10"></script>
+  <nav class="nav" id="nav" aria-label="Secciones"></nav><script src="nav.js?v=11"></script>
   <span id="usuario"></span>
   <button class="btn" id="salir" hidden>Cerrar sesión</button>
 </header>
@@ -1317,13 +1342,24 @@
 <!-- ============ DIÁLOGO ETIQUETAS ============ -->
 <dialog id="dlgEtiquetas" aria-labelledby="tituloEtiquetas">
   <form id="frmEtiquetas">
-    <div class="dlg-cuerpo">
+    <div class="et-cab">
       <h2 id="tituloEtiquetas">Imprimir etiquetas</h2>
-      <div class="et-prod" id="etProd"><strong id="etNombre"></strong><span id="etCodigo"></span></div>
+      <button type="button" class="btn-icono" id="cerrarEtiquetasX" aria-label="Cerrar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dlg-cuerpo">
+     <div class="et-col">
       <div class="et-vista" id="etVista" aria-label="Vista previa de la etiqueta"></div>
       <p class="et-nota" id="etNota" role="status"></p>
       <div class="et-campos">
-        <div class="campo"><label for="etCantidad">Cantidad</label><input id="etCantidad" type="number" min="1" max="500" step="1" class="num" required></div>
+        <div class="campo"><label for="etCantidad">Cantidad</label>
+          <div class="et-paso">
+            <button type="button" data-paso="-1" aria-label="Una etiqueta menos">−</button>
+            <input id="etCantidad" type="number" min="1" max="500" step="1" class="num" required>
+            <button type="button" data-paso="1" aria-label="Una etiqueta más">+</button>
+          </div>
+        </div>
         <div class="campo"><label for="etMedida">Tamaño</label>
           <select id="etMedida">
             <option value="58x30">Rollo de 58 mm · 30 mm de alto</option>
@@ -1351,20 +1387,24 @@
         </div>
         <button type="button" class="btn" id="etAjusteCero">Sin corrimiento</button>
       </details>
+     </div>
+     <div class="et-col">
+      <div class="et-prod" id="etProd"><strong id="etNombre"></strong><span id="etCodigo"></span></div>
       <div class="et-personal" id="etPersonal" hidden>
         <div class="campo"><label for="etTitulo">Título</label><input id="etTitulo" maxlength="60" autocomplete="off"></div>
-        <div class="campo"><label for="etTexto">Texto</label><textarea id="etTexto" rows="3" maxlength="300"></textarea><small>Cada renglón va en una línea de la etiqueta.</small></div>
-        <div class="campo"><label for="etCodigoLibre">Código de barras (opcional)</label><input id="etCodigoLibre" maxlength="40" autocomplete="off" spellcheck="false"><small>Números o letras sin tildes. Se puede escanear aquí.</small></div>
-        <label class="check"><input type="checkbox" id="etTiendaLibre"> Nombre de la tienda arriba</label>
-        <div class="campo">
-          <label for="etImagen">Imagen</label>
-          <select id="etImagen">
-            <option value="">Sin imagen</option>
-            <option value="logo">Logo de la tienda</option>
-            <option value="archivo">Otra imagen del equipo…</option>
-          </select>
-          <small>Sale en blanco y negro, como en la vista previa. Mejor un dibujo oscuro sobre fondo claro.</small>
-          <input type="file" id="etImagenArchivo" accept="image/*" hidden>
+        <div class="campo"><div class="et-rotulo"><label for="etTexto">Texto</label><small>Un renglón por línea</small></div><textarea id="etTexto" rows="3" maxlength="300"></textarea></div>
+        <div class="campo"><div class="et-rotulo"><label for="etCodigoLibre">Código de barras</label><small>Opcional · se puede escanear</small></div><input id="etCodigoLibre" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Números o letras sin tildes"></div>
+        <div class="et-dos">
+          <div class="campo">
+            <label for="etImagen">Imagen</label>
+            <select id="etImagen" title="Sale en blanco y negro. Mejor un dibujo oscuro sobre fondo claro.">
+              <option value="">Sin imagen</option>
+              <option value="logo">Logo de la tienda</option>
+              <option value="archivo">Otra imagen del equipo…</option>
+            </select>
+            <input type="file" id="etImagenArchivo" accept="image/*" hidden>
+          </div>
+          <label class="check"><input type="checkbox" id="etTiendaLibre"> Nombre de la tienda</label>
         </div>
       </div>
       <fieldset class="et-contenido" id="etContenido">
@@ -1375,19 +1415,20 @@
         <label class="check"><input type="checkbox" data-c="tienda"> Nombre de la tienda</label>
         <label class="check"><input type="checkbox" data-c="detalle"> Código de color / SKU</label>
       </fieldset>
-      <div class="et-directo" id="etDirecto" hidden>
-        <div class="fila">
-          <span>Imprimir directo, sin driver</span>
-          <button type="button" class="btn" data-directo="ble" hidden>Bluetooth</button>
-          <button type="button" class="btn" data-directo="serial" hidden>Puerto COM</button>
-        </div>
-        <p class="et-nota" id="etDirectoEstado" role="status"></p>
-        <button type="button" class="btn" id="etOtroCanal" hidden>¿No salió? Probar otro canal</button>
-      </div>
+     </div>
     </div>
     <div class="dlg-pie">
-      <button type="button" class="btn" id="cerrarEtiquetas">Cancelar</button>
-      <button type="submit" class="btn btn-primario" id="imprimirEtiquetas">Imprimir</button>
+      <div class="et-directo" id="etDirecto" hidden>
+        <span>Sin driver:</span>
+        <button type="button" class="btn" data-directo="ble" hidden>Bluetooth</button>
+        <button type="button" class="btn" data-directo="serial" hidden>Puerto COM</button>
+        <button type="button" class="btn" id="etOtroCanal" hidden>¿No salió? Probar otro canal</button>
+        <p class="et-nota" id="etDirectoEstado" role="status"></p>
+      </div>
+      <div class="et-acciones">
+        <button type="button" class="btn" id="cerrarEtiquetas">Cancelar</button>
+        <button type="submit" class="btn btn-primario" id="imprimirEtiquetas">Imprimir</button>
+      </div>
     </div>
   </form>
 </dialog>
@@ -2651,6 +2692,13 @@
   });
   $('#etContenido').addEventListener('change', () => { guardarContenido(); pintarVistaEtiqueta(); });
   $('#cerrarEtiquetas').addEventListener('click', () => dlgEt.close());
+  $('#cerrarEtiquetasX').addEventListener('click', () => dlgEt.close());
+  $('.et-paso').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-paso]');
+    if (!b) return;
+    const c = $('#etCantidad');
+    c.value = Math.min(500, Math.max(1, (Math.trunc(Number(c.value)) || 0) + Number(b.dataset.paso)));
+  });
 
   // Asigna el código propio si el producto no tiene. Devuelve false si no se pudo.
   async function asegurarCodigo() {

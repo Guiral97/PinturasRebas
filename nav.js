@@ -1,5 +1,5 @@
 // Barra de navegación común a todas las pantallas.
-// Uso: <nav class="nav" id="nav" aria-label="Secciones"></nav><script src="nav.js?v=10"></script>
+// Uso: <nav class="nav" id="nav" aria-label="Secciones"></nav><script src="nav.js?v=11"></script>
 // justo en la cabecera (se ejecuta en el momento y llena la barra).
 // Con sesión, en escritorio (> 1180 px) la cabecera pasa a ser una barra lateral con las secciones por grupos;
 // en tableta (701–1180 px) la misma barra muestra solo íconos.
@@ -195,6 +195,9 @@
       dialog .dlg-cuerpo { padding: .85rem .75rem; gap: .8rem; }
       dialog .dlg-pie { padding: .55rem .75rem calc(.55rem + env(safe-area-inset-bottom)); }
     }
+    /* Con un diálogo abierto, la página de atrás no se desplaza (ni con el puntero fuera del diálogo) */
+    html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
+    dialog, .dlg-cuerpo { overscroll-behavior: contain; }
     @media print {
       #nav, header.barra:has(#nav) { display: none !important; }
       body { padding-left: 0 !important; }
