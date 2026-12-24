@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="recibo.js"></script>
 <style>
   :root {
@@ -974,7 +975,7 @@
       return {
         ...p, costo, precio, parte, unidades, ult, cambio,
         ganancia: costo > 0 ? (precio - costo) / costo * 100 : null,
-        texto: norm(`${p.etiqueta} ${p.categoria ?? ''}`)
+        texto: `${p.etiqueta} ${p.categoria ?? ''}`
       };
     });
     pintarResumenCostos();
@@ -1020,17 +1021,16 @@
   }
 
   function pintarCostos() {
-    const q = norm($('#buscarCosto').value.trim());
-    const lista = costos.filter((p) =>
-      (!q || p.texto.includes(q)) &&
+    const filtrados = costos.filter((p) =>
       (filtroCostos === 'todos' ||
        (filtroCostos === 'sin' && !(p.costo > 0)) ||
        (filtroCostos === 'baja' && p.ganancia !== null && p.ganancia < GANANCIA_BAJA) ||
        (filtroCostos === 'subio' && p.cambio > 0)))
       // Lo que más plata tiene quieta primero
       .sort((a, b) => b.unidades * b.costo - a.unidades * a.costo || a.etiqueta.localeCompare(b.etiqueta, 'es'));
+    const { todas: lista, directas } = Buscar.filtrar(filtrados, $('#buscarCosto').value, (p) => p.texto);
     const MAX = 300;
-    $('#tbCostos').innerHTML = lista.length ? lista.slice(0, MAX).map((p) => `
+    $('#tbCostos').innerHTML = lista.length ? Buscar.unir(lista.slice(0, MAX).map((p) => `
       <tr class="${p.parte ? 'parte' : ''}">
         <td><a class="ir-producto" href="inventario.html?producto=${encodeURIComponent(p.producto_id)}" title="Abrir en Inventario">${esc(p.etiqueta)}</a>${p.categoria ? `<small>${esc(p.categoria)}</small>` : ''}</td>
         <td class="der num">${p.costo > 0 ? cop.format(p.costo) : '–'}</td>
@@ -1039,7 +1039,7 @@
         <td class="der num">${p.parte ? '–' : entero.format(p.unidades)}</td>
         <td class="der num">${p.unidades > 0 && p.costo > 0 ? cop.format(p.unidades * p.costo) : '–'}</td>
         <td class="der num">${celdaCompra(p)}</td>
-      </tr>`).join('') : '<tr><td colspan="7" class="vacio">No hay productos con ese filtro.</td></tr>';
+      </tr>`), directas.length, (hay) => Buscar.separador.fila(hay, 7)) : '<tr><td colspan="7" class="vacio">No hay productos con ese filtro.</td></tr>';
     $('#costosNota').textContent = (lista.length > MAX ? `Se muestran ${MAX} de ${lista.length}; usa la búsqueda para ver los demás. ` : '') +
       'Ganancia sobre el costo. "Última compra" compara el costo de la última entrada con el de la anterior. Las partes no suman al inventario: se cuentan en su presentación completa.';
   }

@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="etiquetas.js?v=20261026a"></script>
 <script src="impresora-directa.js?v=20261024a"></script>
 <script src="fotos.js?v=1"></script>
@@ -1683,19 +1684,21 @@
   function pintarCatalogo() {
     opcionesFiltro($('#fCategoria'), catalogo.map((p) => p.categoria));
     opcionesFiltro($('#fMarca'), catalogo.map(marcaDe));
-    const q = norm($('#buscarCat').value.trim());
+    const q = $('#buscarCat').value.trim();
     const cat = $('#fCategoria').value, marca = $('#fMarca').value;
     const base = catalogo.filter(enEstado);
     // "Sin existencias" y "Stock bajo" suman (una u otra); entre los demás deben cumplirse todos
     const deStock = ['agotado', 'bajo'].filter((k) => filtrosCat[k]);
-    const filas = base.filter((p) =>
+    const filtradas = base.filter((p) =>
       (!deStock.length || deStock.some((k) => REVISAR[k](p))) &&
       Object.keys(filtrosCat).every((k) => deStock.includes(k) || !filtrosCat[k] || REVISAR[k](p)) &&
       (!cat || p.categoria === cat) &&
-      (!marca || marcaDe(p) === marca) &&
-      (!q || norm(`${p.etiqueta} ${p.categoria ?? ''} ${marcaDe(p)} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`).includes(q)));
+      (!marca || marcaDe(p) === marca));
+    const hallados = Buscar.filtrar(filtradas, q,
+      (p) => `${p.etiqueta} ${p.categoria ?? ''} ${marcaDe(p)} ${p.codigo_color ?? ''} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`);
+    const filas = hallados.todas;
     pintarFiltros(filas.length, base.length);
-    filasVisibles = filas;
+    filasVisibles = hallados.directas.length ? hallados.directas : filas;   // lo que se exporta
     $('#exportarPedido').hidden = !(filtrosCat.agotado || filtrosCat.bajo) || !filas.some((p) => !p.madre_id);
 
     if (!catalogo.length) {
@@ -1737,8 +1740,10 @@
       ganancia: (l) => Math.min(...l.map((p) => pctSobreCosto(p.costo, p.precio_venta) ?? Infinity)),
       precio: (l) => -Math.max(...l.map((p) => Number(p.precio_venta)))
     }[$('#fOrden').value];
-    const ordenados = [...grupos.values()].sort((a, b) => (clave ? clave(a) - clave(b) : 0) || porNombre(a, b));
-    $('#tbCatalogo').innerHTML = ordenados.map((lista) => {
+    const directos = new Set(hallados.directas.map((p) => p.producto_id));
+    const ordenados = [...grupos.values()].sort((a, b) =>
+      directos.has(b[0].producto_id) - directos.has(a[0].producto_id) || (clave ? clave(a) - clave(b) : 0) || porNombre(a, b));
+    $('#tbCatalogo').innerHTML = Buscar.unir(ordenados.map((lista) => {
       const completas = lista.filter((p) => !p.madre_id);
       const partesSueltas = lista.filter((p) => p.madre_id && !completas.some((c) => c.id === p.madre_id));
       const ref = completas[0] ?? lista[0];
@@ -1761,7 +1766,7 @@
           <button type="button" class="btn-texto" data-producto="${ref.producto_id}" aria-label="Editar producto ${esc(nombreProducto(ref))}">Editar<span class="txt-largo"> producto</span></button>
         </div></td>
       </tr>${filasHtml}`;
-    }).join('');
+    }), directos.size, (hay) => Buscar.separador.fila(hay, 6));
   }
 
   $('#buscarCat').addEventListener('input', pintarCatalogo);
@@ -2761,18 +2766,18 @@
     const exacto = catalogo.find((p) => p.activo && (p.codigo_barras === texto || p.sku === texto));
     if (exacto) { seleccionar(exacto); return; }
 
-    const q = norm(texto);
-    const lista = catalogo.filter((p) => p.activo && norm(p.etiqueta).includes(q)).slice(0, 8);
+    const hallados = Buscar.filtrar(catalogo.filter((p) => p.activo), texto, (p) => `${p.etiqueta} ${p.codigo_color ?? ''}`, { relevancia: true });
+    const lista = hallados.todas.slice(0, 8);
     if (lista.length) {
-      $('#opcionesEntrada').innerHTML = lista.map((p, i) => `
+      $('#opcionesEntrada').innerHTML = Buscar.unir(lista.map((p, i) => `
         <li><button type="button" data-i="${i}">
           <span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')}</small></span>
           <span class="num">Stock ${Number(p.stock)}</span>
-        </button></li>`).join('');
+        </button></li>`), hallados.directas.length, Buscar.separador.li);
       $('#opcionesEntrada').hidden = false;
       $('#opcionesEntrada').querySelectorAll('button').forEach((b) =>
         b.addEventListener('click', () => seleccionar(lista[+b.dataset.i])));
-      return;
+      if (hallados.directas.length) return;   // con solo sugerencias, también se ofrece crearlo
     }
 
     codigoPendiente = /^[\w.\-]+$/.test(texto) ? texto : '';
@@ -2957,21 +2962,22 @@
     const exacto = catalogo.find((p) => p.codigo_barras === texto || p.sku === texto);
     if (exacto) { await elegirCarga(exacto); return; }
 
-    const q = norm(texto);
-    const lista = catalogo.filter((p) => p.activo && norm(`${p.etiqueta} ${p.codigo_color ?? ''}`).includes(q)).slice(0, 8);
+    const hallados = Buscar.filtrar(catalogo.filter((p) => p.activo), texto, (p) => `${p.etiqueta} ${p.codigo_color ?? ''}`, { relevancia: true });
+    const lista = hallados.todas.slice(0, 8);
     if (lista.length) {
-      $('#opcionesCarga').innerHTML = lista.map((p, i) => `
+      $('#opcionesCarga').innerHTML = Buscar.unir(lista.map((p, i) => `
         <li><button type="button" data-i="${i}">
           <span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')}</small></span>
           <span class="num">Stock ${Number(p.stock)}</span>
-        </button></li>`).join('');
+        </button></li>`), hallados.directas.length, Buscar.separador.li);
       $('#opcionesCarga').hidden = false;
       $('#opcionesCarga').querySelectorAll('button').forEach((b) =>
         b.addEventListener('click', () => {
           $('#opcionesCarga').hidden = true;
+          $('#noExisteCarga').hidden = true;
           enCola(() => elegirCarga(lista[+b.dataset.i]));
         }));
-      return;
+      if (hallados.directas.length) return;   // con solo sugerencias, también se ofrece crearlo
     }
 
     if (!(await guardarActual())) return;
@@ -3864,17 +3870,17 @@
 
   // ---------- Clientes ----------
   function pintarClientes() {
-    const q = norm($('#buscarCli').value.trim());
     const tipos = { particular: 'Particular', taller: 'Taller', empresa: 'Empresa' };
-    const filas = clientes.filter((c) => !q || norm(`${c.nombre} ${c.documento ?? ''} ${c.telefono ?? ''}`).includes(q));
-    $('#tbClientes').innerHTML = filas.length ? filas.map((c) => `
+    const { todas: filas, directas } = Buscar.filtrar(clientes, $('#buscarCli').value,
+      (c) => `${c.nombre} ${c.documento ?? ''} ${c.telefono ?? ''}`);
+    $('#tbClientes').innerHTML = filas.length ? Buscar.unir(filas.map((c) => `
       <tr>
         <td>${esc(c.nombre)}${c.email ? `<small>${esc(c.email)}</small>` : ''}</td>
         <td class="num">${esc(c.documento)}</td>
         <td>${tipos[c.tipo] ?? c.tipo}</td>
         <td class="num">${esc(c.telefono)}</td>
         <td class="acc-cli"><button type="button" class="btn-texto" data-cliente="${c.id}">Editar</button><a class="btn-texto" href="cartera.html?cliente=${c.id}">Historial</a></td>
-      </tr>`).join('')
+      </tr>`), directas.length, (hay) => Buscar.separador.fila(hay, 5))
       : `<tr><td colspan="5" class="vacio">${clientes.length ? 'Ningún cliente coincide con la búsqueda.' : 'Aún no hay clientes. Regístralos con el formulario; los talleres a crédito deben estar aquí.'}</td></tr>`;
   }
 
@@ -4006,7 +4012,7 @@
       lista.querySelectorAll('[role="option"]').forEach((li, j) => li.setAttribute('aria-selected', String(j === i)));
       if (i >= 0) {
         input.setAttribute('aria-activedescendant', `${lista.id}-${i}`);
-        lista.children[i]?.scrollIntoView({ block: 'nearest' });
+        lista.querySelectorAll('[role="option"]')[i]?.scrollIntoView({ block: 'nearest' });
       } else input.removeAttribute('aria-activedescendant');
     }
     function cerrar() {
@@ -4016,16 +4022,15 @@
     }
     function pintar() {
       const q = input.value.trim();
-      const palabras = norm(q).split(/\s+/).filter(Boolean);
-      if (!palabras.length) { resultados = []; lista.innerHTML = ''; return cerrar(); }
+      if (!q) { resultados = []; lista.innerHTML = ''; return cerrar(); }
       const otro = cual === 'base' ? mz.cat : mz.base;
-      resultados = catalogo.filter((c) => c.activo && !c.madre_id && c.id !== otro?.id &&
-        palabras.every((w) => norm(familia(c.id).map((p) => `${p.etiqueta} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`).join(' ')).includes(w)))
-        .slice(0, 8);
+      const hallados = Buscar.filtrar(catalogo.filter((c) => c.activo && !c.madre_id && c.id !== otro?.id), q,
+        (c) => familia(c.id).map((p) => `${p.etiqueta} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`).join(' '), { relevancia: true });
+      resultados = hallados.todas.slice(0, 8);
       const resalte = q.split(/\s+/)[0];
       lista.innerHTML = resultados.length ? resultados.map((c, i) => `
         <li role="option" id="${lista.id}-${i}" aria-selected="false"><button type="button" tabindex="-1" data-i="${i}">
-          <strong>${resaltar(nombreProducto(c), resalte)}</strong>
+          <strong>${resaltar(nombreProducto(c), resalte)}</strong>${i >= hallados.directas.length ? ' <small>(parecido)</small>' : ''}
           <span class="mz-medidas"><span>${esc(c.presentacion)}</span>${partesDe(c.id).map((p) => `<span>${esc(textoMedida(p.fraccion))}</span>`).join('')}</span>
         </button></li>`).join('')
         : '<li class="vacio">Ningún producto coincide. Revisa el nombre o créalo en el Catálogo.</li>';
@@ -4160,12 +4165,12 @@
     if (mz.cat) mz.cat = porId[mz.cat.id] ?? null;
     pintarEditor();
 
-    const q = norm($('#buscarMezcla').value.trim());
     $('#mzTotal').textContent = mezclas.length || '';
-    const filas = mezclas.map((m) => ({ m, base: porId[m.presentacion_id], cat: porId[m.catalizador_id] }))
-      .filter(({ base, cat }) => !q || norm(`${base?.etiqueta ?? ''} ${cat?.etiqueta ?? ''}`).includes(q))
+    const ordenadas = mezclas.map((m) => ({ m, base: porId[m.presentacion_id], cat: porId[m.catalizador_id] }))
       .sort((a, b) => (a.base?.etiqueta ?? '').localeCompare(b.base?.etiqueta ?? ''));
-    $('#tbMezclas').innerHTML = filas.length ? filas.map(({ m, base, cat }) => {
+    const { todas: filas, directas } = Buscar.filtrar(ordenadas, $('#buscarMezcla').value,
+      ({ base, cat }) => `${base?.etiqueta ?? ''} ${cat?.etiqueta ?? ''}`);
+    $('#tbMezclas').innerHTML = filas.length ? Buscar.unir(filas.map(({ m, base, cat }) => {
       const prop = Number(m.proporcion);
       const medidas = base && cat ? medidasMezcla(base.id, cat.id, prop) : [];
       const faltan = medidas.filter((x) => !x.o);
@@ -4184,7 +4189,7 @@
           <button type="button" class="btn-texto" data-quitar-mezcla="${m.id}">Quitar</button>
         </div></td>
       </tr>`;
-    }).join('')
+    }), directas.length, (hay) => Buscar.separador.fila(hay, 5))
       : `<tr><td colspan="5" class="vacio">${mezclas.length ? 'Ninguna mezcla coincide con la búsqueda.' : 'Aún no hay mezclas. Crea la primera con el formulario: producto, catalizador y cuánto lleva.'}</td></tr>`;
   }
   $('#buscarMezcla').addEventListener('input', pintarMezclas);

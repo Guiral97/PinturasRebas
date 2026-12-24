@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="cotizacion.js?v=2"></script>
 <script src="fotos.js?v=1"></script>
 <style>
@@ -816,9 +817,8 @@
   }
 
   function pintarLista() {
-    const q = norm($('#buscar').value.trim());
-    const filas = cotizaciones.filter((c) =>
-      !q || norm(`${c.id} ${c.cliente ?? ''} ${c.documento ?? ''} ${c.telefono ?? ''} ${c.notas ?? ''}`).includes(q));
+    const { todas: filas, directas } = Buscar.filtrar(cotizaciones, $('#buscar').value,
+      (c) => `${c.id} ${c.cliente ?? ''} ${c.documento ?? ''} ${c.telefono ?? ''} ${c.notas ?? ''}`);
 
     if (!filas.length) {
       const msg = cotizaciones.length ? 'Ninguna cotización coincide con la búsqueda.'
@@ -827,7 +827,7 @@
       $('#lista').innerHTML = `<li><p class="vacio">${msg}</p></li>`;
       return;
     }
-    $('#lista').innerHTML = filas.map((c) => {
+    $('#lista').innerHTML = Buscar.unir(filas.map((c) => {
       const v = vigencia(c);
       const ev = estadoVisible(c);
       const n = Number(c.lineas) || 0;
@@ -842,7 +842,7 @@
         <span class="det num">N.º ${c.id}${n ? ` · ${n} ${n === 1 ? 'producto' : 'productos'}` : ''}</span>
         ${derecha}
       </button></li>`;
-    }).join('');
+    }), directas.length, Buscar.separador.li);
   }
 
   $('#buscar').addEventListener('input', pintarLista);
@@ -1202,24 +1202,23 @@
       if (data.length) { agregar(data[0]); $('#scan').value = ''; return; }
     }
 
-    const { data, error } = await db.from('v_catalogo').select(campos)
-      .eq('activo', true).ilike('etiqueta', `%${texto}%`).order('etiqueta').limit(8);
+    const { data, directas, error } = await Buscar.enCatalogo(db, texto, campos);
     if (error) return aviso('Error consultando el catálogo: ' + error.message, 'error');
     if (!data.length) {
       aviso(`No hay productos que coincidan con “${texto}”. Revisa el código o regístralo en el catálogo.`, 'error');
       $('#scan').select();
       return;
     }
-    mostrarResultados(data);
+    mostrarResultados(data, directas);
   }
 
-  function mostrarResultados(lista) {
+  function mostrarResultados(lista, directas = lista.length) {
     const r = $('#resultados');
-    r.innerHTML = lista.map((p, i) => `
+    r.innerHTML = Buscar.unir(lista.map((p, i) => `
       <li><button type="button" data-i="${i}">
         <span class="prod">${miniatura(p.id)}<span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')} · Stock: ${cant.format(p.stock)}</small></span></span>
         <span class="num">${cop.format(p.precio_venta)}</span>
-      </button></li>`).join('');
+      </button></li>`), directas, Buscar.separador.li);
     r.hidden = false;
     r.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       agregar(lista[+b.dataset.i]);

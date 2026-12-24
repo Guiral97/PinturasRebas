@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="fotos.js?v=1"></script>
 <style>
   :root {
@@ -236,6 +237,7 @@
   let productos = [];          // productos con sus presentaciones, disponibilidad y avisos
   let base = [];               // con la búsqueda, la categoría y la marca (antes del filtro por estado)
   let filtrados = [];
+  let directos = new Set();    // los de `filtrados` que coinciden sin adivinar
   let mostrados = 0;
   let filtroEstado = 'todos';
   const seleccion = new Set(); // ids marcados
@@ -321,7 +323,7 @@
           // Igual que el catálogo público: la mejor de sus presentaciones
           disponible: ['si', 'pocas', 'no'].find((d) => disp.includes(d)) || 'no'
         };
-        prod.texto = norm([prod.nombre, prod.marca, prod.categoria, prod.codigo_color].join(' '));
+        prod.texto = [prod.nombre, prod.marca, prod.categoria, prod.codigo_color].join(' ');
         prod.avisos = avisosDe(prod);
         return prod;
       });
@@ -372,10 +374,11 @@
   }
 
   function filtrar() {
-    const q = norm($('#buscar').value.trim()).split(/\s+/).filter(Boolean);
     const cat = $('#fCategoria').value, marca = $('#fMarca').value;
-    base = productos.filter((p) =>
-      (!cat || p.categoria === cat) && (!marca || p.marca === marca) && q.every((t) => p.texto.includes(t)));
+    const hallados = Buscar.filtrar(productos.filter((p) =>
+      (!cat || p.categoria === cat) && (!marca || p.marca === marca)), $('#buscar').value, (p) => p.texto);
+    base = hallados.todas;
+    directos = new Set(hallados.directas);
     filtrados = base.filter(PASA_ESTADO[filtroEstado]);
     pintarResumen();
     mostrados = 0;
@@ -427,7 +430,10 @@
 
   function pintarMas() {
     const lote = filtrados.slice(mostrados, mostrados + POR_PAGINA);
-    $('#lista').insertAdjacentHTML('beforeend', lote.map(fila).join(''));
+    const html = lote.map(fila);
+    const corte = filtrados.filter((p) => directos.has(p)).length - mostrados;
+    if (corte >= 0 && corte < html.length) html.splice(corte, 0, Buscar.separador.li(corte + mostrados > 0));
+    $('#lista').insertAdjacentHTML('beforeend', html.join(''));
     mostrados += lote.length;
     $('#verMas').hidden = mostrados >= filtrados.length;
     $('#verMas').textContent = `Ver más (${filtrados.length - mostrados})`;
@@ -448,14 +454,17 @@
   // ---------- Selección ----------
   // La selección son los marcados que siguen en la lista (al filtrar, lo que se oculta deja de contar)
   const seleccionados = () => filtrados.filter((p) => seleccion.has(p.id));
+  // "Seleccionar todos" no marca las sugerencias (salvo que no haya nada más)
+  const marcables = () => { const d = filtrados.filter((p) => directos.has(p)); return d.length ? d : filtrados; };
 
   function pintarSeleccion() {
     const sel = seleccionados();
     const n = sel.length;
-    $('#selTodos').checked = n > 0 && n === filtrados.length;
-    $('#selTodos').indeterminate = n > 0 && n < filtrados.length;
+    const total = marcables().length;
+    $('#selTodos').checked = n > 0 && n >= total;
+    $('#selTodos').indeterminate = n > 0 && n < total;
     $('#selTodos').disabled = !filtrados.length;
-    $('#selTexto').textContent = n ? `${plural(n, 'seleccionado', 'seleccionados')}` : `Seleccionar los ${filtrados.length} de la lista`;
+    $('#selTexto').textContent = n ? `${plural(n, 'seleccionado', 'seleccionados')}` : `Seleccionar los ${total} de la lista`;
     const porPublicar = sel.filter((p) => !p.publicado).length, porQuitar = sel.filter((p) => p.publicado).length;
     $('#publicarSel').disabled = !porPublicar;
     $('#publicarSel').textContent = porPublicar ? `Publicar (${porPublicar})` : 'Publicar';
@@ -465,10 +474,10 @@
 
   $('#selTodos').addEventListener('change', (e) => {
     const marcar = e.target.checked;
-    filtrados.forEach((p) => (marcar ? seleccion.add(p.id) : seleccion.delete(p.id)));
+    (marcar ? marcables() : filtrados).forEach((p) => (marcar ? seleccion.add(p.id) : seleccion.delete(p.id)));
     $('#lista').querySelectorAll('[data-sel]').forEach((c) => {
-      c.checked = marcar;
-      c.closest('li').classList.toggle('marcado', marcar);
+      c.checked = seleccion.has(Number(c.dataset.sel));
+      c.closest('li').classList.toggle('marcado', c.checked);
     });
     pintarSeleccion();
   });

@@ -18,6 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="fotos.js?v=1"></script>
 <style>
   :root {
@@ -198,6 +199,7 @@
   let productos = [];
   let filtrados = [];
   let mostrados = 0;
+  let directas = 0;   // de `filtrados`, cuántos coinciden sin adivinar
 
   // Disponibilidad del producto: la mejor de sus presentaciones
   const disponibilidad = (p) => ['si', 'pocas', 'no'].find((d) => p.presentaciones.some((x) => x.disponible === d)) || 'no';
@@ -231,13 +233,13 @@
   }
 
   function filtrar() {
-    const q = norm($('#buscar').value.trim()).split(/\s+/).filter(Boolean);
     const cat = $('#fCategoria').value, marca = $('#fMarca').value, solo = $('#fDisponible').checked;
-    filtrados = productos.filter((p) =>
+    const hallados = Buscar.filtrar(productos.filter((p) =>
       (!cat || p.categoria === cat) &&
       (!marca || p.marca === marca) &&
-      (!solo || disponibilidad(p) !== 'no') &&
-      q.every((t) => p.texto.includes(t)));
+      (!solo || disponibilidad(p) !== 'no')), $('#buscar').value, (p) => p.texto);
+    filtrados = hallados.todas;
+    directas = hallados.directas.length;
     mostrados = 0;
     $('#grilla').innerHTML = '';
     pintarMas();
@@ -247,7 +249,10 @@
 
   function pintarMas() {
     const lote = filtrados.slice(mostrados, mostrados + POR_PAGINA);
-    $('#grilla').insertAdjacentHTML('beforeend', lote.map(tarjeta).join(''));
+    const html = lote.map(tarjeta);
+    const corte = directas - mostrados;   // el separador va antes de la primera sugerencia
+    if (corte >= 0 && corte < html.length) html.splice(corte, 0, Buscar.separador.bloque(directas > 0));
+    $('#grilla').insertAdjacentHTML('beforeend', html.join(''));
     mostrados += lote.length;
     $('#verMas').hidden = mostrados >= filtrados.length;
   }
@@ -311,7 +316,7 @@
     }
     productos = data.map((p) => ({
       ...p,
-      texto: norm([p.nombre, p.marca, p.categoria, p.codigo_color, p.descripcion, ...p.presentaciones.map((x) => x.nombre)].join(' '))
+      texto: [p.nombre, p.marca, p.categoria, p.codigo_color, p.descripcion, ...p.presentaciones.map((x) => x.nombre)].join(' ')
     }));
     $('#fCategoria').insertAdjacentHTML('beforeend', opciones(productos.map((p) => p.categoria)));
     $('#fMarca').insertAdjacentHTML('beforeend', opciones(productos.map((p) => p.marca)));

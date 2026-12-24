@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="recibo.js"></script>
 <script src="fotos.js?v=1"></script>
 <style>
@@ -1133,12 +1134,10 @@
   function buscarLocal(texto) {
     const exacto = catalogo.find((p) => p.activo && (p.codigo_barras === texto || p.sku === texto));
     if (exacto) return { exacto };
-    const palabras = norm(texto).split(/\s+/).filter(Boolean);
-    const lista = catalogo
-      .filter((p) => p.activo && palabras.every((w) => norm(p.etiqueta).includes(w)))
-      .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta))
-      .slice(0, 8);
-    return { lista };
+    const r = Buscar.filtrar(catalogo.filter((p) => p.activo).sort((a, b) => a.etiqueta.localeCompare(b.etiqueta)),
+      texto, (p) => `${p.etiqueta} ${p.codigo_barras ?? ''} ${p.sku ?? ''}`, { relevancia: true });
+    const lista = r.todas.slice(0, 8);
+    return { lista, directas: Math.min(r.directas.length, lista.length) };
   }
 
   async function buscar(texto) {
@@ -1159,8 +1158,7 @@
       }
       // 2) Búsqueda por nombre, marca, color o presentación
       if (!fallo) {
-        const res = await conLimite(db.from('v_catalogo').select(campos)
-          .eq('activo', true).ilike('etiqueta', `%${texto}%`).order('etiqueta').limit(8), 4000);
+        const res = await conLimite(Buscar.enCatalogo(db, texto, campos), 6000);
         if (esErrorDeRed(res)) fallo = true;
         else if (res.error) return aviso('Error consultando el catálogo: ' + res.error.message, 'error');
         else {
@@ -1169,7 +1167,7 @@
             el.scan.select();
             return;
           }
-          return mostrarResultados(res.data);
+          return mostrarResultados(res.data, res.directas);
         }
       }
       if (fallo) marcarSinRed();
@@ -1180,25 +1178,25 @@
       aviso('Sin conexión y sin catálogo guardado. Abre la caja una vez con internet para guardarlo.', 'error');
       return;
     }
-    const { exacto, lista } = buscarLocal(texto);
+    const { exacto, lista, directas } = buscarLocal(texto);
     if (exacto) { agregar(exacto); el.scan.value = ''; return; }
     if (!lista.length) {
       aviso(`No hay productos que coincidan con “${texto}” en el catálogo guardado.`, 'error');
       el.scan.select();
       return;
     }
-    mostrarResultados(lista);
+    mostrarResultados(lista, directas);
   }
 
   // crossorigin: así sw.js guarda la foto en el equipo sin ocupar espacio de más
   const miniatura = (id) => (fotos[id] ? `<img class="miniatura" src="${esc(fotos[id])}" alt="" loading="lazy" crossorigin="anonymous">` : '');
 
-  function mostrarResultados(lista) {
-    el.resultados.innerHTML = lista.map((p, i) => `
+  function mostrarResultados(lista, directas = lista.length) {
+    el.resultados.innerHTML = Buscar.unir(lista.map((p, i) => `
       <li><button type="button" data-i="${i}">
         <span class="prod">${miniatura(p.id)}<span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')} · Stock: ${p.stock}</small></span></span>
         <span class="num">${cop.format(p.precio_venta)}</span>
-      </button></li>`).join('');
+      </button></li>`), directas, Buscar.separador.li);
     el.resultados.hidden = false;
     el.resultados.querySelectorAll('button').forEach((b) =>
       b.addEventListener('click', () => {

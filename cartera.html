@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="recibo.js?v=3"></script>
 <style>
   :root {
@@ -678,24 +679,25 @@
   }
 
   function pintarLista() {
-    const q = norm($('#buscar').value.trim());
+    const q = $('#buscar').value.trim();
     const todos = $('#ver').value === 'todos';
     $('#tituloClientes').textContent = todos ? 'Clientes' : 'Clientes con saldo';
     const base = todos ? clientes.map((c) => filaCliente(c.id)) : cartera;
     const filas = base.filter((c) =>
-      (tramoFiltro == null || pendientes.some((f) => f.cliente_id === c.cliente_id && tramoDe(Number(f.dias_vencida)) === tramoFiltro)) &&
-      (!q || norm(`${c.nombre} ${c.documento ?? ''} ${c.telefono ?? ''}`).includes(q)));
+      tramoFiltro == null || pendientes.some((f) => f.cliente_id === c.cliente_id && tramoDe(Number(f.dias_vencida)) === tramoFiltro));
     const porNombre = (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es');
     if ($('#orden').value === 'saldo') filas.sort((a, b) => Number(b.saldo) - Number(a.saldo) || porNombre(a, b));
     else filas.sort((a, b) => (Number(b.max_dias_vencida) || 0) - (Number(a.max_dias_vencida) || 0) || Number(b.saldo) - Number(a.saldo) || porNombre(a, b));
 
-    if (!filas.length) {
+    // Se ordena antes de buscar: las sugerencias quedan al final
+    const hallados = Buscar.filtrar(filas, q, (c) => `${c.nombre} ${c.documento ?? ''} ${c.telefono ?? ''}`);
+    if (!hallados.todas.length) {
       $('#listaClientes').innerHTML = `<li><p class="vacio">${base.length
         ? (!todos && q ? 'Nadie con saldo coincide. Elige "Todos" para buscar entre los clientes al día.' : 'Ningún cliente coincide con el filtro.')
         : todos ? 'Aún no hay clientes.' : 'Nadie debe nada. Elige "Todos" para ver el historial de cualquier cliente.'}</p></li>`;
       return;
     }
-    $('#listaClientes').innerHTML = filas.map((c) => {
+    $('#listaClientes').innerHTML = Buscar.unir(hallados.todas.map((c) => {
       const d = detalleCliente(c);
       const debe = Number(c.saldo) > 0;
       const wa = debe ? enlaceWhatsapp(c) : null;
@@ -711,7 +713,7 @@
           ${debe ? `<button type="button" class="btn btn-primario" data-abonar="${c.cliente_id}">Abonar</button>` : ''}
         </div>
       </li>`;
-    }).join('');
+    }), hallados.directas.length, Buscar.separador.li);
   }
 
   $('#buscar').addEventListener('input', pintarLista);

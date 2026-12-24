@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
+<script src="buscar.js?v=1"></script>
 <script src="recibo.js"></script>
 <style>
   :root {
@@ -761,7 +762,8 @@
     pintarLista();
   }
 
-  const coincide = (p, q) => !q || norm(`${p.id} ${p.cliente ?? ''} ${p.documento ?? ''} ${p.notas ?? ''}`).includes(q);
+  const buscarPedidos = (lista) => Buscar.filtrar(lista, $('#buscar').value,
+    (p) => `${p.id} ${p.cliente ?? ''} ${p.documento ?? ''} ${p.notas ?? ''}`);
 
   // Tablero de la vista "Abiertos": Pendientes, Confirmados y Entregados recientes
   function tarjeta(p) {
@@ -801,11 +803,11 @@
   }
 
   function pintarTablero() {
-    const q = norm($('#buscar').value.trim());
+    const q = $('#buscar').value.trim();
     const col = (lista, cuenta, caja, vacio) => {
-      const filas = lista.filter((p) => coincide(p, q));
+      const { todas: filas, directas } = buscarPedidos(lista);
       $(cuenta).textContent = filas.length;
-      $(caja).innerHTML = filas.length ? filas.map(tarjeta).join('')
+      $(caja).innerHTML = filas.length ? Buscar.unir(filas.map(tarjeta), directas.length, Buscar.separador.bloque)
         : `<p class="vacio">${q ? 'Ninguno coincide con la búsqueda.' : vacio}</p>`;
     };
     col(abiertos.filter((p) => p.estado === 'pendiente'), '#cuentaPend', '#colPend', 'No hay pedidos pendientes. Crea uno con “Nuevo pedido”.');
@@ -828,8 +830,7 @@
 
   function pintarLista() {
     if (filtro === 'abiertos') pintarTablero();
-    const q = norm($('#buscar').value.trim());
-    const filas = pedidos.filter((p) => coincide(p, q));
+    const { todas: filas, directas } = buscarPedidos(pedidos);
 
     if (!filas.length) {
       const msg = pedidos.length ? 'Ningún pedido coincide con la búsqueda.'
@@ -838,7 +839,7 @@
       $('#lista').innerHTML = `<li><p class="vacio">${msg}</p></li>`;
       return;
     }
-    $('#lista').innerHTML = filas.map((p) => {
+    $('#lista').innerHTML = Buscar.unir(filas.map((p) => {
       const e = entrega(p);
       const extra = (p.estado === 'pendiente' || p.estado === 'confirmado') && p.faltantes > 0
         ? ` · <span class="falta">Falta mercancía</span>` : '';
@@ -849,7 +850,7 @@
         <span class="det"><span class="estado ${CLASE_ESTADO[p.estado]}">${ESTADOS[p.estado]}</span>${extra}</span>
         <span class="ent num ${e.cls}">${esc(e.txt)}</span>
       </button></li>`;
-    }).join('');
+    }), directas.length, Buscar.separador.li);
   }
 
   $('#buscar').addEventListener('input', pintarLista);
@@ -1142,24 +1143,23 @@
       if (data.length) { agregar(data[0]); $('#scan').value = ''; return; }
     }
 
-    const { data, error } = await db.from('v_catalogo').select(campos)
-      .eq('activo', true).ilike('etiqueta', `%${texto}%`).order('etiqueta').limit(8);
+    const { data, directas, error } = await Buscar.enCatalogo(db, texto, campos);
     if (error) return aviso('Error consultando el catálogo: ' + error.message, 'error');
     if (!data.length) {
       aviso(`No hay productos que coincidan con “${texto}”. Revisa el código o regístralo en el catálogo.`, 'error');
       $('#scan').select();
       return;
     }
-    mostrarResultados(data);
+    mostrarResultados(data, directas);
   }
 
-  function mostrarResultados(lista) {
+  function mostrarResultados(lista, directas = lista.length) {
     const r = $('#resultados');
-    r.innerHTML = lista.map((p, i) => `
+    r.innerHTML = Buscar.unir(lista.map((p, i) => `
       <li><button type="button" data-i="${i}">
         <span>${esc(p.etiqueta)}<small>${esc(p.codigo_barras || p.sku || 'Sin código')} · Stock: ${cant.format(p.stock)}</small></span>
         <span class="num">${cop.format(p.precio_venta)}</span>
-      </button></li>`).join('');
+      </button></li>`), directas, Buscar.separador.li);
     r.hidden = false;
     r.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       agregar(lista[+b.dataset.i]);
